@@ -1,0 +1,811 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>나의 도서관리 앱</title>
+
+    <!-- jQuery 3.7.1 -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px;
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: auto;
+        }
+
+        h1 {
+            font-size: 28px;
+            color: #24344d;
+            margin-bottom: 25px;
+        }
+
+        /* 통계 영역 */
+        .statistics {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+
+        .stat-card h3 {
+            margin-top: 0;
+            font-size: 16px;
+            color: #666;
+        }
+
+        .stat-card p {
+            margin-bottom: 0;
+            font-size: 28px;
+            font-weight: bold;
+            color: #24344d;
+        }
+
+        /* 등록 영역과 목록 영역 */
+        .main-content {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 20px;
+        }
+
+        .panel {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+
+        .panel h2 {
+            margin-top: 0;
+            margin-bottom: 20px;
+            font-size: 20px;
+            color: #24344d;
+        }
+
+        /* 입력 폼 */
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 7px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 11px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #4263eb;
+        }
+
+        button {
+            padding: 11px 15px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        #saveButton {
+            width: 100%;
+            background: #4263eb;
+            color: white;
+        }
+
+        #saveButton:hover {
+            background: #3451c6;
+        }
+
+        #cancelEditButton {
+            width: 100%;
+            margin-top: 8px;
+            background: #777;
+            color: white;
+        }
+
+        #cancelEditButton:hover {
+            background: #555;
+        }
+
+        .success {
+            color: #198754;
+        }
+
+        .error {
+            color: #dc3545;
+        }
+
+        #registrationMessage {
+            margin-top: 12px;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        /* 검색 영역 */
+        .search-area {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .search-area input {
+            flex: 1;
+            min-width: 0;
+            padding: 11px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        .search-area select {
+            width: 150px;
+            padding: 11px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        /* 도서 목록 표 */
+        .table-wrapper {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            min-width: 650px;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        th, td {
+            padding: 13px 10px;
+            border-bottom: 1px solid #eee;
+            font-size: 14px;
+        }
+
+        th {
+            background: #f8f9fc;
+            color: #555;
+        }
+
+        .empty-message {
+            text-align: center;
+            color: #888;
+            padding: 25px;
+        }
+
+        /* 수정 버튼 */
+        .edit-button {
+            background: #4263eb;
+            color: white;
+            padding: 7px 12px;
+            margin-right: 5px;
+        }
+
+        .edit-button:hover {
+            background: #3451c6;
+        }
+
+        /* 삭제 버튼 */
+        .delete-button {
+            background: #dc3545;
+            color: white;
+            padding: 7px 12px;
+        }
+
+        .delete-button:hover {
+            background: #b02a37;
+        }
+
+        /* 작은 화면 대응 */
+        @media (max-width: 900px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+
+            .statistics {
+                grid-template-columns: 1fr;
+            }
+
+            body {
+                padding: 15px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            h1 {
+                font-size: 23px;
+            }
+
+            .panel {
+                padding: 18px;
+            }
+
+            .search-area {
+                flex-direction: column;
+            }
+
+            .search-area select {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>📚 나의 도서관리 앱</h1>
+
+    <!-- 도서 통계 -->
+    <div class="statistics">
+        <div class="stat-card">
+            <h3>전체 도서</h3>
+            <p id="totalCount">0</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>대출 가능</h3>
+            <p id="availableCount">0</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>대출 중</h3>
+            <p id="borrowedCount">0</p>
+        </div>
+    </div>
+
+    <div class="main-content">
+
+        <!-- 도서 등록 및 수정 영역 -->
+        <section class="panel">
+            <h2>도서 등록</h2>
+
+            <form id="bookForm">
+
+                <div class="form-group">
+                    <label for="titleInput">도서명 *</label>
+                    <input
+                        type="text"
+                        id="titleInput"
+                        placeholder="도서명을 입력하세요"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="authorInput">저자 *</label>
+                    <input
+                        type="text"
+                        id="authorInput"
+                        placeholder="저자를 입력하세요"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="isbnInput">ISBN</label>
+                    <input
+                        type="text"
+                        id="isbnInput"
+                        placeholder="ISBN을 입력하세요"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="publisherInput">출판사</label>
+                    <input
+                        type="text"
+                        id="publisherInput"
+                        placeholder="출판사를 입력하세요"
+                    >
+                </div>
+
+                <button type="submit" id="saveButton">
+                    도서 등록
+                </button>
+
+                <!-- 수정 중에만 표시되는 버튼 -->
+                <button
+                    type="button"
+                    id="cancelEditButton"
+                    style="display: none;"
+                >
+                    수정 취소
+                </button>
+
+                <p id="registrationMessage"></p>
+
+            </form>
+        </section>
+
+        <!-- 도서 목록 영역 -->
+        <section class="panel">
+            <h2>도서 목록</h2>
+
+            <div class="search-area">
+                <input
+                    type="text"
+                    id="searchInput"
+                    placeholder="도서명, 저자 또는 ISBN을 검색하세요"
+                >
+
+                <select id="statusFilter" disabled>
+                    <option value="">전체 상태</option>
+                    <option value="available">대출 가능</option>
+                    <option value="borrowed">대출 중</option>
+                </select>
+            </div>
+
+            <p>
+                검색 결과:
+                <strong id="displayCount">0</strong>권
+            </p>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>도서명</th>
+                            <th>저자</th>
+                            <th>ISBN</th>
+                            <th>출판사</th>
+                            <th>상태</th>
+                            <th>관리</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="bookRows">
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </div>
+</div>
+
+<script>
+$(function() {
+
+    // 도서 데이터
+    let books = [
+        {
+            id: 1,
+            title: "처음 배우는 자바스크립트",
+            author: "김민수",
+            isbn: "9788900000001",
+            publisher: "한빛미디어",
+            status: "available",
+            borrower: "",
+            borrowedAt: ""
+        },
+        {
+            id: 2,
+            title: "웹 개발 입문",
+            author: "이서연",
+            isbn: "9788900000002",
+            publisher: "길벗",
+            status: "available",
+            borrower: "",
+            borrowedAt: ""
+        },
+        {
+            id: 3,
+            title: "쉽게 배우는 HTML과 CSS",
+            author: "박지훈",
+            isbn: "9788900000003",
+            publisher: "이지스퍼블리싱",
+            status: "available",
+            borrower: "",
+            borrowedAt: ""
+        },
+        {
+            id: 4,
+            title: "jQuery로 만드는 웹 UI",
+            author: "최유진",
+            isbn: "9788900000004",
+            publisher: "한빛미디어",
+            status: "available",
+            borrower: "",
+            borrowedAt: ""
+        },
+        {
+            id: 5,
+            title: "인공지능과 웹 서비스",
+            author: "정현우",
+            isbn: "9788900000005",
+            publisher: "위키북스",
+            status: "available",
+            borrower: "",
+            borrowedAt: ""
+        }
+    ];
+
+    // 현재 수정 중인 도서의 id
+    // null이면 새 도서를 등록하는 상태
+    let editingId = null;
+
+    const $bookRows = $("#bookRows");
+
+    // 안내 메시지 출력
+    function showMessage(message, type) {
+        $("#registrationMessage")
+            .text(message)
+            .removeClass("success error")
+            .addClass(type);
+    }
+
+    // 현재 도서 중 가장 큰 id에 1을 더함
+    function nextId() {
+        return books.reduce(function(maxId, book) {
+            return Math.max(maxId, book.id);
+        }, 0) + 1;
+    }
+
+    // 수정 상태를 해제하고 폼과 버튼 초기화
+    function finishEdit() {
+
+        // 입력 폼 비우기
+        $("#bookForm")[0].reset();
+
+        // 수정 중인 도서 id 초기화
+        editingId = null;
+
+        // 버튼을 등록 상태로 변경
+        $("#saveButton").text("도서 등록");
+
+        // 수정 취소 버튼 숨기기
+        $("#cancelEditButton").hide();
+
+        $("#titleInput").focus();
+    }
+
+    // 검색 조건에 맞는 도서 목록 반환
+    function selectedBooks() {
+
+        const keyword = $("#searchInput").val().trim().toLowerCase();
+
+        // 검색어가 없으면 전체 도서 반환
+        if (keyword === "") {
+            return books;
+        }
+
+        return books.filter(function(book) {
+
+            const title = book.title.toLowerCase();
+            const author = book.author.toLowerCase();
+            const isbn = book.isbn.toLowerCase();
+
+            return title.includes(keyword) ||
+                   author.includes(keyword) ||
+                   isbn.includes(keyword);
+        });
+    }
+
+    // 도서 목록과 통계 화면 갱신
+    function renderBooks() {
+
+        $bookRows.empty();
+
+        const displayBooks = selectedBooks();
+
+        // 검색 결과가 없는 경우
+        if (displayBooks.length === 0) {
+
+            const $emptyRow = $("<tr>");
+
+            const $emptyCell = $("<td>")
+                .attr("colspan", 6)
+                .addClass("empty-message")
+                .text("검색 결과가 없습니다.");
+
+            $emptyRow.append($emptyCell);
+            $bookRows.append($emptyRow);
+        }
+
+        // 검색된 도서를 표에 출력
+        $.each(displayBooks, function(index, book) {
+
+            const $row = $("<tr>");
+
+            $("<td>").text(book.title).appendTo($row);
+            $("<td>").text(book.author).appendTo($row);
+            $("<td>").text(book.isbn || "-").appendTo($row);
+            $("<td>").text(book.publisher || "-").appendTo($row);
+
+            // 대출 상태 표시
+            const statusText =
+                book.status === "available" ? "대출 가능" : "대출 중";
+
+            $("<td>").text(statusText).appendTo($row);
+
+            // 수정 버튼 생성
+            const $editButton = $("<button>")
+                .attr("type", "button")
+                .attr("data-action", "edit")
+                .attr("data-id", book.id)
+                .addClass("edit-button")
+                .text("수정");
+
+            // 삭제 버튼 생성
+            const $deleteButton = $("<button>")
+                .attr("type", "button")
+                .attr("data-action", "delete")
+                .attr("data-id", book.id)
+                .addClass("delete-button")
+                .text("삭제");
+
+            // 수정 버튼과 삭제 버튼을 관리 셀에 추가
+            const $manageCell = $("<td>")
+                .append($editButton)
+                .append($deleteButton);
+
+            $row.append($manageCell);
+
+            $bookRows.append($row);
+        });
+
+        // 전체 도서를 기준으로 통계 계산
+        const total = books.length;
+
+        const available = books.filter(function(book) {
+            return book.status === "available";
+        }).length;
+
+        const borrowed = books.filter(function(book) {
+            return book.status === "borrowed";
+        }).length;
+
+        $("#totalCount").text(total);
+        $("#availableCount").text(available);
+        $("#borrowedCount").text(borrowed);
+
+        // 현재 검색 결과 개수
+        $("#displayCount").text(displayBooks.length);
+    }
+
+    // 도서 등록 및 수정 처리
+    $("#bookForm").on("submit", function(event) {
+
+        // form의 기본 새로고침 동작 방지
+        event.preventDefault();
+
+        // 입력값 가져오기
+        const title = $("#titleInput").val().trim();
+        const author = $("#authorInput").val().trim();
+        const isbn = $("#isbnInput").val().trim();
+        const publisher = $("#publisherInput").val().trim();
+
+        // 도서명 검사
+        if (title === "") {
+            showMessage("도서명을 입력하세요.", "error");
+            $("#titleInput").focus();
+            return;
+        }
+
+        // 저자 검사
+        if (author === "") {
+            showMessage("저자를 입력하세요.", "error");
+            $("#authorInput").focus();
+            return;
+        }
+
+        // ISBN에서 하이픈과 공백 제거
+        const normalizedIsbn = isbn.replace(/[-\s]/g, "");
+
+        // ISBN 중복 검사
+        // 수정 중에는 자기 자신의 id를 제외하고 검사
+        if (normalizedIsbn !== "") {
+
+            const duplicateBook = books.find(function(book) {
+
+                const existingIsbn = book.isbn.replace(/[-\s]/g, "");
+
+                return existingIsbn === normalizedIsbn &&
+                       book.id !== editingId;
+            });
+
+            if (duplicateBook) {
+                showMessage("이미 등록된 ISBN입니다.", "error");
+                $("#isbnInput").focus();
+                return;
+            }
+        }
+
+        // editingId가 null이면 새 도서 등록
+        if (editingId === null) {
+
+            const newBook = {
+                id: nextId(),
+                title: title,
+                author: author,
+                isbn: normalizedIsbn,
+                publisher: publisher,
+                status: "available",
+                borrower: "",
+                borrowedAt: ""
+            };
+
+            books.push(newBook);
+
+            // 폼 초기화
+            finishEdit();
+
+            // 목록 갱신
+            renderBooks();
+
+            showMessage("도서가 등록되었습니다.", "success");
+
+        } else {
+
+            // 수정할 기존 도서 찾기
+            const targetBook = books.find(function(book) {
+                return book.id === editingId;
+            });
+
+            if (!targetBook) {
+                showMessage("수정할 도서를 찾을 수 없습니다.", "error");
+                finishEdit();
+                return;
+            }
+
+            // 기존 객체의 도서 정보만 변경
+            // 대출 상태, 대출자, 대출일은 유지됨
+            Object.assign(targetBook, {
+                title: title,
+                author: author,
+                isbn: normalizedIsbn,
+                publisher: publisher
+            });
+
+            // 수정 상태 초기화
+            finishEdit();
+
+            // 목록 갱신
+            renderBooks();
+
+            showMessage("도서 정보가 수정되었습니다.", "success");
+        }
+    });
+
+    // #bookRows에 이벤트 위임 방식으로 클릭 이벤트 연결
+    // 수정 버튼과 삭제 버튼을 여기에서 함께 처리
+    $("#bookRows").on("click", '[data-action]', function() {
+
+        // 클릭한 버튼의 동작 종류 확인
+        const action = $(this).attr("data-action");
+
+        // 버튼에 저장된 도서 id 가져오기
+        const id = Number($(this).attr("data-id"));
+
+        // 해당 id를 가진 도서 찾기
+        const targetBook = books.find(function(book) {
+            return book.id === id;
+        });
+
+        if (!targetBook) {
+            showMessage("도서를 찾을 수 없습니다.", "error");
+            return;
+        }
+
+        // 수정 버튼을 클릭한 경우
+        if (action === "edit") {
+
+            // 현재 수정 중인 도서 id 저장
+            editingId = targetBook.id;
+
+            // 기존 정보를 입력 폼에 채우기
+            $("#titleInput").val(targetBook.title);
+            $("#authorInput").val(targetBook.author);
+            $("#isbnInput").val(targetBook.isbn);
+            $("#publisherInput").val(targetBook.publisher);
+
+            // 등록 버튼을 변경 저장 버튼으로 변경
+            $("#saveButton").text("변경 저장");
+
+            // 수정 취소 버튼 표시
+            $("#cancelEditButton").show();
+
+            showMessage(
+                "도서 정보를 수정한 후 변경 저장을 눌러 주세요.",
+                "success"
+            );
+
+            $("#titleInput").focus();
+        }
+
+        // 삭제 버튼을 클릭한 경우
+        else if (action === "delete") {
+
+            // 대출 중인 도서는 삭제할 수 없음
+            if (targetBook.status === "borrowed") {
+
+                showMessage(
+                    "대출 중인 도서는 삭제할 수 없습니다.",
+                    "error"
+                );
+
+                return;
+            }
+
+            // 사용자에게 삭제 여부 확인
+            // 확인을 누른 경우에만 실제 삭제 진행
+            const isConfirmed = window.confirm(
+                "선택한 도서를 삭제하시겠습니까?"
+            );
+
+            if (!isConfirmed) {
+                return;
+            }
+
+            // 삭제하려는 도서가 현재 수정 중인 도서인지 확인
+            if (editingId === id) {
+
+                // 수정 상태 해제 및 폼 초기화
+                finishEdit();
+            }
+
+            // 선택한 id를 가진 도서를 배열에서 제거
+            books = books.filter(function(item) {
+                return item.id !== id;
+            });
+
+            // 도서 목록과 통계 갱신
+            renderBooks();
+
+            // 삭제 완료 메시지 출력
+            showMessage("도서가 삭제되었습니다.", "success");
+        }
+    });
+
+    // 수정 취소 버튼 클릭 처리
+    $("#cancelEditButton").on("click", function() {
+
+        // 수정 상태 해제 및 폼 초기화
+        finishEdit();
+
+        showMessage("도서 수정이 취소되었습니다.", "success");
+    });
+
+    // 검색어가 변경되면 목록 다시 출력
+    $("#searchInput").on("input", function() {
+        renderBooks();
+    });
+
+    // 최초 화면 출력
+    renderBooks();
+
+});
+</script>
+
+</body>
+</html>
