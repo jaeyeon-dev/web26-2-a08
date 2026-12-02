@@ -1,192 +1,673 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-    <title>HTM5 Basic Page</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>도서 추천 페이지 - 책방 나들이</title>
+    <!-- 모던한 한글 웹폰트 (Pretendard) -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
     <script src="https://code.jquery.com/jquery-3.6.4.js"></script>
     <script>
         $(document).ready(function () {
-            $('.outer-menu-item').hover(function(){
-                $(this).find('.inner-menu').show();
-            }, function() {
-                $(this).find('.inner-menu').hide();
+            /* [기존 기능 유지] 상단 내비게이션 드롭다운 메뉴 */
+            $('.outer-menu-item').hover(function () {
+                $(this).find('.inner-menu').stop(true, true).fadeIn(150);
+            }, function () {
+                $(this).find('.inner-menu').stop(true, true).fadeOut(150);
+            });
+
+            /* ----------------------------------------------------------------
+               1. 도서명 입력 시 실시간 검색 (input 이벤트)
+               - 선택자: $('.input-search')
+               - 화면 변화: 검색어가 제목(.article-title)에 포함된 도서(<article>)만
+                            표시(show)하고 나머지는 숨김(hide), 없으면 #no-result-msg 표시
+            ---------------------------------------------------------------- */
+            $('.input-search').on('input', function () {
+                var keyword = $(this).val().trim().toLowerCase();
+
+                $('#main-section article').each(function () {
+                    var title = $(this).find('.article-title').text().toLowerCase();
+
+                    if (title.indexOf(keyword) !== -1) {
+                        $(this).show();
+                    } else {
+                        $(this).hide();
+                    }
+                });
+
+                if ($('#main-section article:visible').length === 0) {
+                    $('#no-result-msg').show();
+                } else {
+                    $('#no-result-msg').hide();
+                }
+            });
+
+            $('.search-bar form').on('submit', function (e) {
+                e.preventDefault();
+            });
+
+            /* ----------------------------------------------------------------
+               2. 장르 선택 시 목록 분류 (change 이벤트)
+               - 선택자: $('#genre-select')
+               - 화면 변화: 'all'이면 전체 표시, 'wish'면 찜(.wish-btn.active)된 도서만 표시,
+                            그 외 장르(novel, essay, science, humanities)는 data-genre 일치 도서만 표시
+            ---------------------------------------------------------------- */
+            $('#genre-select').on('change', function () {
+                var selectedGenre = $(this).val();
+
+                $('.input-search').val('');
+                $('#no-result-msg').hide();
+
+                $('#main-section article').each(function () {
+                    var bookGenre = $(this).attr('data-genre');
+                    var isWished = $(this).find('.wish-btn').hasClass('active');
+
+                    if (selectedGenre === 'all') {
+                        $(this).show();
+                    } else if (selectedGenre === 'wish') {
+                        if (isWished) {
+                            $(this).show();
+                        } else {
+                            $(this).hide();
+                        }
+                    } else {
+                        if (bookGenre === selectedGenre) {
+                            $(this).show();
+                        } else {
+                            $(this).hide();
+                        }
+                    }
+                });
+
+                if ($('#main-section article:visible').length === 0) {
+                    $('#no-result-msg').text('선택한 조건에 맞는 도서가 없습니다.').show();
+                }
+            });
+
+            /* ----------------------------------------------------------------
+               3. 찜 버튼 클릭 시 찜 개수 변경 (click 이벤트)
+               - 선택자: $('.wish-btn')
+               - 화면 변화: 버튼에 active 클래스 토글 및 문구 변경('♡ 찜하기' / '♥ 찜 완료'),
+                            사이드바 찜 개수(#wish-count) 갱신.
+                            현재 '찜한 도서만 보기' 필터 중 찜 해제 시 해당 카드 즉시 숨김
+            ---------------------------------------------------------------- */
+            $('.wish-btn').on('click', function (e) {
+                // 카드 전체 클릭(상세 줄거리 모달 열기) 이벤트가 함께 실행되지 않도록 차단
+                e.stopPropagation();
+
+                $(this).toggleClass('active');
+
+                if ($(this).hasClass('active')) {
+                    $(this).text('♥ 찜 완료');
+                } else {
+                    $(this).text('♡ 찜하기');
+                }
+
+                var totalWish = $('.wish-btn.active').length;
+                $('#wish-count').text(totalWish);
+
+                // '찜한 도서만 보기' 상태일 때 찜을 취소하면 목록에서도 바로 제외
+                if ($('#genre-select').val() === 'wish') {
+                    $('#genre-select').trigger('change');
+                }
+            });
+
+            /* ----------------------------------------------------------------
+               4. 찜한 도서만 모아보기 버튼 클릭 (click 이벤트)
+               - 선택자: $('#filter-wish-btn')
+               - 화면 변화: 장르 선택 드롭다운(#genre-select)을 'wish'로 변경하고
+                            change 이벤트를 트리거해 찜한 도서만 화면에 남김
+            ---------------------------------------------------------------- */
+            $('#filter-wish-btn').on('click', function () {
+                $('#genre-select').val('wish').trigger('change');
+            });
+
+            /* ----------------------------------------------------------------
+               5. 도서 카드 클릭 시 상세 줄거리 모달 열기 (click 이벤트)
+               - 선택자: $('#main-section article')
+               - 화면 변화: 클릭한 도서의 제목, 장르, 출판정보, 상세 줄거리(data-detail)와
+                            독서 포인트(data-point)를 읽어 상세 모달(#book-detail-modal)에 채우고
+                            모달 오버레이(.modal-backdrop)를 화면에 표시(fadeIn)
+            ---------------------------------------------------------------- */
+            $('#main-section article').on('click', function () {
+                var title = $(this).find('.article-title').text();
+                var genre = $(this).find('.genre-badge').text();
+                var meta = $(this).find('.article-date').text();
+                var detail = $(this).attr('data-detail');
+                var point = $(this).attr('data-point');
+
+                $('#modal-genre').text(genre);
+                $('#modal-title').text(title);
+                $('#modal-meta').text(meta);
+                $('#modal-detail').text(detail);
+                $('#modal-point').text(point);
+
+                $('.modal-backdrop').stop(true, true).fadeIn(180);
+            });
+
+            /* ----------------------------------------------------------------
+               6. 상세 줄거리 모달 닫기 (click 이벤트)
+               - 선택자: $('#modal-close-btn, .modal-backdrop')
+               - 화면 변화: 닫기 버튼 또는 어두운 배경 클릭 시 모달 창을 숨김(fadeOut);
+                            모달 내부 카드(.modal-card) 클릭 시에는 닫히지 않도록 전파 차단
+            ---------------------------------------------------------------- */
+            $('#modal-close-btn, .modal-backdrop').on('click', function () {
+                $('.modal-backdrop').stop(true, true).fadeOut(150);
+            });
+
+            $('.modal-card').on('click', function (e) {
+                e.stopPropagation();
             });
         });
     </script>
-    <style>
-        *{
-            margin:0; padding: 0;
-            font-family: "맑은 고딕", "Malgun Gothic", "Gothic", sans-serif;
-        }
-
-        a {text-decoration: none;}
-
-        li {list-style: none;}
-    </style>
 
     <style>
-        .pull-left {float: left;}
-        .pull-right {float: right;}
-    </style>
-
-    <style>
-        body{
-            width: 960px; margin: 0 auto;
-            background: #e6e6e6;
+        /* 1. 초기화 및 기본 타이포그래피 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif;
+        }
+        body {
+            background-color: #f3f5f8;
+            color: #1e293b;
+            line-height: 1.6;
+            padding: 40px 20px;
+        }
+        a {
+            text-decoration: none;
+            color: inherit;
+        }
+        li {
+            list-style: none;
         }
 
-        #page-wrapper{
-            background: white;
-            margin: 40px 0; padding: 10px 20px;
-            border-radius: 5px;
-            box-shadow: 0 2px 6px rgba(100, 100, 100, 0.3);
-        }
-    </style>
+        /* 정렬 보조 클래스 유지 */
+        .pull-left { float: left; }
+        .pull-right { float: right; }
 
-    <style>
-        #main-header{padding: 40px 50px;}
-
-        .master-title{
-        font-size:30px;
-        color:#181818;
+        /* 2. 전체 컨테이너 */
+        #page-wrapper {
+            max-width: 1120px;
+            margin: 0 auto;
+            background: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+            overflow: visible;
         }
 
-        .master-description{
-            font-size: 15px; font-weight: 500;
-            color: #383838;
+        /* 3. 모던 헤더 영역 */
+        #main-header {
+            padding: 48px 50px 36px 50px;
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+            color: #ffffff;
+            border-radius: 20px 20px 0 0;
         }
-    </style>
-
-    <style>
-        #main-navigation{
-            border-top: 1px solid #c8c8c8;
-            border-bottom: 1px solid #c8c8c8;
-            margin-bottom: 20px;
-            height: 40px;
+        .master-title {
+            font-size: 32px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: #ffffff;
+        }
+        .master-description {
+            font-size: 15px;
+            font-weight: 400;
+            color: #cbd5e1;
+            margin-top: 8px;
         }
 
-        .outer-menu-item{
-            float: left;
+        /* 4. 내비게이션 & 드롭다운 메뉴 */
+        #main-navigation {
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 0 40px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .outer-menu {
+            display: flex;
+            gap: 8px;
+        }
+        .outer-menu-item {
             position: relative;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: background 0.2s ease, color 0.2s ease;
         }
-
-        .outer-menu-item:hover{
-            background:black;
-            color: white;
+        .outer-menu-item:hover {
+            background: #f1f5f9;
+            color: #0f172a;
         }
-
-        .menu-title{
+        .menu-title {
             display: block;
-            height: 30px; line-height: 30px;
-            text-align: center;
-            padding: 5px 20px;
+            padding: 10px 18px;
+            font-size: 15px;
+            font-weight: 600;
+            color: #334155;
         }
-
-        .inner-menu{
+        .outer-menu-item:hover .menu-title {
+            color: #2563eb;
+        }
+        .inner-menu {
             display: none;
             position: absolute;
-            top: 40px; left: 0;
-            width: 100%;
-            background: white;
-            box-shadow: 0 2px 6px rgba(5, 5, 5, 0.9);
+            top: 48px;
+            left: 0;
+            min-width: 160px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+            padding: 6px;
             z-index: 1000;
-            text-align: center;
         }
-        
-        .inner-menu-item > a{
+        .inner-menu-item > a {
             display: block;
-            padding: 5px 10px;
-            color: black;
-        }
-        .inner-menu-item > a:hover{
-            background: black;
-            color: white;
-        }
-    </style>
-
-    <style>
-        .search-bar{
-            height:26px;
-            padding: 7px;
-        }
-
-        .input-search{
-            display:block;
-            float:left;
-            background-color: #ffffff;
-            border: 1px solid #cccccc;
-            border-radius: 15px 0 0 15px;
-            box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.05);
-            width: 120px; height: 24px;
-            padding: 0 0 0 10px;
-            font-size: 12px;
-            color: #555555;
-        }
-
-        .input-search:focus{
-            border-color: rgba(82, 168, 236, 0.8);
-            outline: 0;
-            box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.05);
-        }
-
-        .input-search-submit{
-            display:block;
-            float:left;
-            width: 50px; height: 26px;
-            border-radius: 0 15px 15px 0;
-            border: 1px solid #cccccc;
-            margin-left: -1px;
-            vertical-align: top;
-            display: inline-block;
-        }
-    </style>
-
-    <style>
-        #content{ overflow: hidden;}
-
-        #main-section{
-            float: left;
-            width: 710px;
-        }
-
-        #main-aside{
-            float: right;
-            width: 200px;
-        }
-    </style>
-
-    <style>
-        article{
-            padding: 0 10px 20px 10px;
-            border-bottom: 1px solid #c8c8c8;
-        }
-
-        .article-header{padding: 20px 0;}
-
-        .article-title{
-            font-size:25px;
-            font-weight: 500;
-            padding-bottom: 10px;
-        }
-
-        .article-date{ font-size: 13px;}
-
-        .article-body{
+            padding: 9px 14px;
             font-size: 14px;
+            color: #475569;
+            border-radius: 8px;
+            transition: all 0.15s ease;
         }
-    </style>
-
-    <style>
-        .aside-list{ padding: 10px 0 30px 0;}
-
-        .aside-list > h3{
-            font-size: 15px;
+        .inner-menu-item > a:hover {
+            background: #eff6ff;
+            color: #2563eb;
             font-weight: 600;
         }
 
-        .aside-list li a{
-            margin-left: 8px;
+        /* 5. 검색바 (Pill 형태) */
+        .search-bar form {
+            display: flex;
+            align-items: center;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 999px;
+            padding: 4px 6px 4px 16px;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .search-bar form:focus-within {
+            border-color: #3b82f6;
+            background: #ffffff;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+        }
+        .input-search {
+            border: none;
+            background: transparent;
+            width: 180px;
+            height: 28px;
+            font-size: 14px;
+            color: #1e293b;
+        }
+        .input-search:focus {
+            outline: none;
+        }
+        .input-search-submit {
+            background: #1e293b;
+            color: #ffffff;
+            border: none;
+            border-radius: 999px;
+            padding: 6px 16px;
             font-size: 13px;
-            color: #6c6c6c;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+        .input-search-submit:hover {
+            background: #3b82f6;
+        }
+
+        /* 6. 본문 + 사이드바 레이아웃 (Flexbox) */
+        #content {
+            display: flex;
+            gap: 36px;
+            padding: 36px 50px;
+            align-items: flex-start;
+        }
+        #main-section {
+            flex: 1;
+            min-width: 0;
+        }
+        #main-aside {
+            width: 260px;
+            flex-shrink: 0;
+        }
+
+        /* 7. 장르 필터 바 */
+        .filter-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 20px;
+            margin-bottom: 24px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+        }
+        .filter-bar label {
+            font-size: 14px;
+            font-weight: 700;
+            color: #334155;
+        }
+        #genre-select {
+            padding: 8px 14px;
+            font-size: 14px;
+            font-weight: 500;
+            color: #1e293b;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            cursor: pointer;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        #genre-select:hover, #genre-select:focus {
+            border-color: #3b82f6;
+        }
+
+        /* 8. 도서 카드 디자인 */
+        article {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 20px;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+            overflow: hidden;
+            cursor: pointer;
+        }
+        article:hover {
+            transform: translateY(-3px);
+            border-color: #93c5fd;
+            box-shadow: 0 12px 24px rgba(15, 23, 42, 0.08);
+        }
+        .article-header {
+            margin-bottom: 16px;
+        }
+        .genre-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            font-size: 12px;
+            font-weight: 700;
+            background: #eff6ff;
+            color: #2563eb;
+            border-radius: 999px;
+            margin-bottom: 8px;
+        }
+        .detail-hint {
+            float: right;
+            font-size: 12px;
+            color: #64748b;
+            background: #f1f5f9;
+            padding: 3px 9px;
+            border-radius: 999px;
+        }
+        .article-title {
+            font-size: 21px;
+            font-weight: 700;
+            color: #0f172a;
+            letter-spacing: -0.01em;
+            margin-bottom: 4px;
+        }
+        .article-date {
+            font-size: 13px;
+            color: #64748b;
+        }
+        .article-body {
+            font-size: 14.5px;
+            color: #475569;
+            line-height: 1.7;
+            overflow: hidden;
+        }
+
+        /* 실제 책 표지 느낌의 커버 스타일 */
+        .book-cover {
+            float: left;
+            width: 140px;
+            height: 200px;
+            margin-right: 24px;
+            border-radius: 6px 12px 12px 6px;
+            box-shadow: -4px 0 0 rgba(0, 0, 0, 0.15) inset, 0 8px 16px rgba(15, 23, 42, 0.15);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-size: 15px;
+            font-weight: 700;
+            line-height: 1.4;
+            color: #ffffff;
+            padding: 16px;
+            position: relative;
+        }
+        .book-cover::before {
+            content: "";
+            position: absolute;
+            left: 10px;
+            top: 0;
+            bottom: 0;
+            width: 1px;
+            background: rgba(255, 255, 255, 0.25);
+        }
+
+        /* 찜 버튼 디자인 */
+        .wish-btn {
+            margin-top: 18px;
+            padding: 8px 18px;
+            font-size: 13.5px;
+            font-weight: 600;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #475569;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .wish-btn:hover {
+            border-color: #f43f5e;
+            color: #f43f5e;
+            background: #fff1f2;
+        }
+        .wish-btn.active {
+            background: #e11d48;
+            border-color: #e11d48;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(225, 29, 72, 0.25);
+        }
+
+        #no-result-msg {
+            display: none;
+            padding: 60px 20px;
+            text-align: center;
+            background: #f8fafc;
+            border-radius: 16px;
+            color: #64748b;
+            font-size: 15px;
+        }
+
+        /* 9. 사이드바 위젯 스타일 */
+        .aside-list {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .aside-list > h3 {
+            font-size: 15px;
+            font-weight: 700;
+            color: #0f172a;
+            margin-bottom: 14px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .aside-list li {
+            margin-bottom: 8px;
+        }
+        .aside-list li:last-child {
+            margin-bottom: 0;
+        }
+        .aside-list li a {
+            display: block;
+            font-size: 14px;
+            color: #475569;
+            padding: 4px 6px;
+            border-radius: 6px;
+            transition: all 0.15s ease;
+        }
+        .aside-list li a:hover {
+            background: #e2e8f0;
+            color: #0f172a;
+            padding-left: 10px;
+        }
+
+        /* 찜 현황 하이라이트 카드 및 모아보기 버튼 */
+        .wish-box {
+            background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+            border: 1px solid #fecdd3;
+            padding: 16px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #881337;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        #wish-count {
+            color: #e11d48;
+            font-weight: 800;
+            font-size: 22px;
+            margin: 0 2px;
+        }
+        #filter-wish-btn {
+            width: 100%;
+            margin-top: 10px;
+            padding: 9px 12px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #e11d48;
+            background: #ffffff;
+            border: 1px solid #fda4af;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        #filter-wish-btn:hover {
+            background: #e11d48;
+            color: #ffffff;
+            border-color: #e11d48;
+        }
+
+        /* 10. 상세 줄거리 모달 스타일 */
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .modal-backdrop[style*="display: block"],
+        .modal-backdrop[style*="display: flex"] {
+            display: flex !important;
+        }
+        .modal-card {
+            background: #ffffff;
+            width: 100%;
+            max-width: 580px;
+            border-radius: 20px;
+            padding: 28px 32px;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+            position: relative;
+        }
+        .modal-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+        #modal-close-btn {
+            background: #f1f5f9;
+            border: none;
+            width: 34px;
+            height: 34px;
+            border-radius: 999px;
+            font-size: 18px;
+            color: #334155;
+            cursor: pointer;
+        }
+        #modal-close-btn:hover {
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+        #modal-title {
+            font-size: 24px;
+            font-weight: 800;
+            color: #0f172a;
+            margin-bottom: 6px;
+        }
+        #modal-meta {
+            font-size: 13px;
+            color: #64748b;
+            margin-bottom: 20px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .modal-section-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #1e293b;
+            margin-bottom: 8px;
+        }
+        #modal-detail {
+            font-size: 15px;
+            color: #334155;
+            line-height: 1.75;
+            margin-bottom: 18px;
+        }
+        .modal-point-box {
+            background: #f8fafc;
+            border-left: 4px solid #2563eb;
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            color: #1e293b;
+        }
+
+        /* 11. 푸터 스타일 */
+        #main-footer {
+            padding: 24px 50px;
+            background: #f8fafc;
+            border-top: 1px solid #e2e8f0;
+            border-radius: 0 0 20px 20px;
+            text-align: center;
+            font-size: 13px;
+            color: #64748b;
+        }
+        #main-footer a:hover {
+            color: #0f172a;
+            text-decoration: underline;
+        }
+
+        /* 모바일/태블릿 반응형 대응 */
+        @media (max-width: 860px) {
+            #main-navigation {
+                flex-direction: column;
+                height: auto;
+                padding: 12px 20px;
+                gap: 10px;
+            }
+            #content {
+                flex-direction: column;
+                padding: 24px 20px;
+            }
+            #main-aside {
+                width: 100%;
+            }
         }
     </style>
 </head>
@@ -194,37 +675,35 @@
     <div id="page-wrapper">
         <header id="main-header">
             <hgroup>
-                <h1 class="master-title">HTML5 Example Preview</h1>
-                <h2 class="master-description">한빛아카데미</h2>
+                <h1 class="master-title">오늘의 책방, 도서 추천</h1>
+                <h2 class="master-description">새로운 세계를 만나는 감각적인 독서 큐레이션 공간</h2>
             </hgroup>
         </header>
+
         <nav id="main-navigation">
             <div class="pull-left">
                 <ul class="outer-menu">
                     <li class="outer-menu-item">
-                        <span class="menu-title">HTML5</span>
+                        <span class="menu-title">문학·에세이</span>
                         <ul class="inner-menu">
-                            <li class="inner-menu-item"><a href="#">데이터</a></li>
-                            <li class="inner-menu-item"><a href="#">데이터</a></li>
+                            <li class="inner-menu-item"><a href="#">한국소설</a></li>
+                            <li class="inner-menu-item"><a href="#">해외소설</a></li>
+                            <li class="inner-menu-item"><a href="#">감성에세이</a></li>
                         </ul>
                     </li>
                     <li class="outer-menu-item">
-                        <span class="menu-title">CSS3</span>
+                        <span class="menu-title">인문·사회</span>
                         <ul class="inner-menu">
-                            <li class="inner-menu-item"><a href="#">데이터</a></li>
-                            <li class="inner-menu-item"><a href="#">데이터</a></li>
-                            <li class="inner-menu-item"><a href="#">데이터</a></li>
+                            <li class="inner-menu-item"><a href="#">철학·사상</a></li>
+                            <li class="inner-menu-item"><a href="#">역사·문화</a></li>
                         </ul>
                     </li>
                     <li class="outer-menu-item">
-                        <span class="menu-title">JAVAScript</span>
+                        <span class="menu-title">자연·과학</span>
                         <ul class="inner-menu">
-                            <li class="inner-menu-item"><a href="#">데이터</a></li>
-                            <li class="inner-menu-item"><a href="#">데이터</a></li>
-                            <li class="inner-menu-item"><a href="#">데이터</a></li>
-                            <li class="inner-menu-item"><a href="#">데이터</a></li>
-                            <li class="inner-menu-item"><a href="#">데이터</a></li>
-                            <li class="inner-menu-item"><a href="#">데이터</a></li>
+                            <li class="inner-menu-item"><a href="#">우주·물리</a></li>
+                            <li class="inner-menu-item"><a href="#">생명·환경</a></li>
+                            <li class="inner-menu-item"><a href="#">IT·인공지능</a></li>
                         </ul>
                     </li>
                 </ul>
@@ -232,67 +711,164 @@
             <div class="pull-right">
                 <div class="search-bar">
                     <form>
-                        <input type="text" class="input-search">
+                        <input type="text" class="input-search" placeholder="도서명 검색...">
                         <input type="submit" class="input-search-submit" value="검색">
                     </form>
                 </div>
             </div>
         </nav>
+
         <div id="content">
             <section id="main-section">
-                <article>
+                <!-- 장르 선택 필터 영역 -->
+                <div class="filter-bar">
+                    <label for="genre-select">장르별 모아보기</label>
+                    <select id="genre-select">
+                        <option value="all">전체 장르 (4권)</option>
+                        <option value="wish">♥ 찜한 도서만 보기</option>
+                        <option value="novel">소설</option>
+                        <option value="essay">에세이</option>
+                        <option value="science">과학</option>
+                        <option value="humanities">인문</option>
+                    </select>
+                </div>
+
+                <!-- 도서 1 -->
+                <article
+                    data-genre="novel"
+                    data-detail="매일 밤 12시 정각, 낡은 골목 끝에 문이 열리는 '자정의 서가'. 그곳에서는 현재의 내가 내리지 않은 선택으로 이어진 또 다른 삶의 기록들이 책꽂이마다 꽂혀 있습니다. 주인공은 잊고 지냈던 첫사랑의 분기점, 이직을 포기했던 날 등 7권의 책을 펼치며 완벽해 보이는 타인의 삶 속에도 저마다의 무게가 있음을 깨닫습니다."
+                    data-point="선택하지 않은 길에 대한 미련을 내려놓고 오늘의 삶을 다정하게 마주하고 싶을 때 추천합니다.">
                     <div class="article-header">
-                        <h1 class="article-title">HTML5 개요와 활용</h1>
-                        <p class="article-date">2026년 11월 03일</p>
+                        <span class="genre-badge">소설</span>
+                        <span class="detail-hint">클릭해 상세 줄거리 보기</span>
+                        <h1 class="article-title">밤의 도서관에서 만난 시간</h1>
+                        <p class="article-date">저자: 김서연 · 출판일: 2026년 03월 15일</p>
                     </div>
                     <div class="article-body">
-                        <img src="http://via.placeholder.com/430x280">
+                        <div class="book-cover" style="background: linear-gradient(135deg, #1e3a8a, #3b82f6);">밤의 도서관에서<br>만난 시간</div>
+                        <p>인생의 갈림길마다 후회를 품고 살아가는 주인공이 자정에만 열리는 신비한 도서관에서 다른 선택을 했던 자신의 삶을 책으로 읽어 내려가는 장편소설입니다.</p>
                         <br>
-                        <br>
-                        <p>Lorem ipsum dolor sit amet.</p>
-                        <br>
-                        <p>Proin ut fringilla sapien..</p>
+                        <p>잔잔한 위로와 함께 지금 내가 걷고 있는 삶의 의미를 다시 돌아보게 만듭니다.</p>
+                        <button type="button" class="wish-btn">♡ 찜하기</button>
                     </div>
                 </article>
-                <article>
+
+                <!-- 도서 2 -->
+                <article
+                    data-genre="science"
+                    data-detail="빛의 입자 성질부터 중첩과 얽힘까지, 교과서에서는 수식 때문에 어렵게만 느껴지던 양자역학의 핵심 아이디어를 일상 장면으로 풀어냅니다. 플래시 메모리 속 전자의 터널링, 고감도 센서, 차세대 양자 컴퓨팅이 어떻게 연결되는지 단계별로 설명하며 과학적 사고의 재미를 전합니다."
+                    data-point="수식 없이 직관적인 비유로 현대 물리학의 큰 그림을 잡고 싶은 입문자에게 적합합니다.">
                     <div class="article-header">
-                        <h1 class="article-title">HTML5 응용와 실습</h1>
-                        <p class="article-date">2026년 11월 03일</p>
+                        <span class="genre-badge">과학</span>
+                        <span class="detail-hint">클릭해 상세 줄거리 보기</span>
+                        <h1 class="article-title">일상 속 양자역학 산책</h1>
+                        <p class="article-date">저자: 박준호 · 출판일: 2026년 05월 20일</p>
                     </div>
                     <div class="article-body">
-                        <img src="http://via.placeholder.com/430x280">
+                        <div class="book-cover" style="background: linear-gradient(135deg, #0f766e, #14b8a6);">일상 속<br>양자역학 산책</div>
+                        <p>어렵고 난해하게만 느껴지는 현대 물리학의 핵심 개념을 스마트폰, 반도체, MRI 등 우리 주변의 친숙한 사물과 연결해 쉽게 풀어낸 교양 과학서입니다.</p>
                         <br>
-                        <br>
-                        <p>Lorem ipsum dolor sit amet.</p>
-                        <br>
-                        <p>Proin ut fringilla sapien..</p>
+                        <p>수식 없이도 우주의 가장 작은 세계가 작동하는 원리를 명쾌하게 이해할 수 있습니다.</p>
+                        <button type="button" class="wish-btn">♡ 찜하기</button>
                     </div>
                 </article>
+
+                <!-- 도서 3 -->
+                <article
+                    data-genre="essay"
+                    data-detail="출퇴근길 지하철 대신 한 정거장 먼저 내려 걸었던 기록, 빗소리가 들리던 동네 책방에서의 대화, 계절이 바뀔 때마다 달라지는 나무 그늘의 색채를 담았습니다. 빠르게 소비되는 콘텐츠 속에서 잠시 숨을 고르고 나만의 리듬을 되찾도록 돕는 42편의 짧은 에세이가 수록되어 있습니다."
+                    data-point="바쁜 일상 속에서 10~15분 정도 마음을 식히며 읽을 산문집을 찾을 때 좋습니다.">
+                    <div class="article-header">
+                        <span class="genre-badge">에세이</span>
+                        <span class="detail-hint">클릭해 상세 줄거리 보기</span>
+                        <h1 class="article-title">느리게 걷는 오후의 기록</h1>
+                        <p class="article-date">저자: 이하늘 · 출판일: 2026년 08월 10일</p>
+                    </div>
+                    <div class="article-body">
+                        <div class="book-cover" style="background: linear-gradient(135deg, #b45309, #f59e0b);">느리게 걷는<br>오후의 기록</div>
+                        <p>바쁜 도시의 속도를 잠시 멈추고 동네 골목과 작은 카페, 계절이 바뀌는 공원의 풍경을 관찰하며 기록한 짧은 산문집입니다.</p>
+                        <br>
+                        <p>하루에 한 편씩 가볍게 읽으며 일상의 작은 여백을 채우고 싶은 독자에게 권합니다.</p>
+                        <button type="button" class="wish-btn">♡ 찜하기</button>
+                    </div>
+                </article>
+
+                <!-- 도서 4 -->
+                <article
+                    data-genre="humanities"
+                    data-detail="'좋은 삶이란 무엇인가', '기술은 누구를 위해 존재하는가'처럼 시대를 관통한 질문들이 어떻게 문명과 제도를 바꾸어 왔는지 추적합니다. 고대 아고라의 토론부터 현대 디지털 사회의 윤리 쟁점까지 폭넓게 다루며, 답을 빠르게 찾기보다 좋은 질문을 설계하는 법을 안내합니다."
+                    data-point="뉴스나 사회 이슈를 볼 때 한 걸음 물러서서 근본적인 맥락을 짚어보고 싶을 때 권합니다.">
+                    <div class="article-header">
+                        <span class="genre-badge">인문</span>
+                        <span class="detail-hint">클릭해 상세 줄거리 보기</span>
+                        <h1 class="article-title">질문하는 인간의 역사</h1>
+                        <p class="article-date">저자: 최민석 · 출판일: 2026년 10월 02일</p>
+                    </div>
+                    <div class="article-body">
+                        <div class="book-cover" style="background: linear-gradient(135deg, #581c87, #9333ea);">질문하는<br>인간의 역사</div>
+                        <p>고대 철학자부터 현대 사상가까지, 인류의 전환점을 만들어 낸 위대한 질문들을 따라가며 오늘날 우리가 던져야 할 화두를 탐색하는 인문 교양서입니다.</p>
+                        <br>
+                        <p>정답을 외우는 독서가 아니라 스스로 생각하는 힘을 기르고 싶은 분들께 추천합니다.</p>
+                        <button type="button" class="wish-btn">♡ 찜하기</button>
+                    </div>
+                </article>
+
+                <!-- 검색/필터 결과 없음 안내 -->
+                <div id="no-result-msg">일치하는 도서가 없습니다. 다른 검색어를 입력해 보세요.</div>
             </section>
+
             <aside id="main-aside">
+                <!-- 찜 목록 현황 및 모아보기 -->
                 <div class="aside-list">
-                    <h3>카테고리</h3>
+                    <h3>나의 독서 바구니</h3>
+                    <div class="wish-box">
+                        <span>현재 찜한 도서</span>
+                        <span><span id="wish-count">0</span>권</span>
+                    </div>
+                    <button type="button" id="filter-wish-btn">찜한 도서 모아보기</button>
+                </div>
+
+                <div class="aside-list">
+                    <h3>추천 테마</h3>
                     <ul>
-                        <li><a href="#">데이터</a></li>
-                        <li><a href="#">데이터</a></li>
-                        <li><a href="#">데이터</a></li>
-                        <li><a href="#">데이터</a></li>
-                        <li><a href="#">데이터</a></li>
+                        <li><a href="#">주말에 읽기 좋은 책</a></li>
+                        <li><a href="#">올해의 화제작</a></li>
+                        <li><a href="#">입문자를 위한 교양서</a></li>
+                        <li><a href="#">잠들기 전 30분 독서</a></li>
                     </ul>
                 </div>
+
                 <div class="aside-list">
-                    <h3>최근 글</h3>
+                    <h3>이달의 큐레이션</h3>
                     <ul>
-                        <li><a href="#">데이터</a></li>
-                        <li><a href="#">데이터</a></li>
-                        <li><a href="#">데이터</a></li>
-                        <li><a href="#">데이터</a></li>
+                        <li><a href="#">가을에 어울리는 소설</a></li>
+                        <li><a href="#">과학자의 서재</a></li>
+                        <li><a href="#">사유를 넓히는 인문학</a></li>
                     </ul>
                 </div>
             </aside>
         </div>
+
         <footer id="main-footer">
-        <a href="#">ITCookBook HTML5 Programming</a>
+            <a href="#">ITCookBook HTML5 Programming · 도서 추천 페이지</a>
         </footer>
     </div>
+
+    <!-- 도서 상세 줄거리 모달 -->
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-card">
+            <div class="modal-top">
+                <span class="genre-badge" id="modal-genre">장르</span>
+                <button type="button" id="modal-close-btn" aria-label="닫기">&times;</button>
+            </div>
+            <h2 id="modal-title">도서 제목</h2>
+            <p id="modal-meta">저자 · 출판일</p>
+            <div class="modal-section-title">상세 줄거리</div>
+            <p id="modal-detail"></p>
+            <div class="modal-point-box">
+                <strong>독서 포인트:</strong> <span id="modal-point"></span>
+            </div>
+        </div>
+    </div>
 </body>
+</html>

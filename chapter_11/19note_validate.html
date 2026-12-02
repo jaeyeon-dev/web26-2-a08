@@ -5,7 +5,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>jQuery Basic</title>
-    
+    <script src="https://code.jquery.com/jquery-3.6.4.js"></script>
+    <script>
+        $(document).ready(function(){
+            $('form').submit(function(event){
+                let value = $('input').val();
+                if(value.replace(/[가-힣]/g, '').length == 0){
+                    alert('과정을 진행합니다.');
+                } else{
+                    alert('한글만 입력하세요.');
+                    event.preventDefault();
+                }
+            });
+        });
+    </script>
 </head>
 
 <body>
